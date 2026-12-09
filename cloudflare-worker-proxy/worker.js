@@ -58,12 +58,16 @@ function respostaJson(obj, status = 200, request = null, env = null, forcePublic
   }, request, env, forcePublic);
 }
 
+const EDGE_CACHE_VER = "v3_audit";
+
 async function comEdgeCache(request, ttlSegundos, gerarFn) {
   if (request.method !== "GET" || typeof caches === "undefined" || !caches.default) {
     return await gerarFn();
   }
   const cache = caches.default;
-  const cacheKey = new Request(request.url, { method: "GET" });
+  const u = new URL(request.url);
+  u.searchParams.set("_cv", EDGE_CACHE_VER);
+  const cacheKey = new Request(u.toString(), { method: "GET" });
   const hit = await cache.match(cacheKey);
   if (hit) {
     return hit;
@@ -1490,6 +1494,15 @@ async function tratarHomeApi(request, env) {
 
 async function tratarChannelsApi(request, env, reqUrl) {
   if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const uidFiltro = (reqUrl.searchParams.get("uid") || "").trim();
+  if (uidFiltro) {
+    const row = await env.DB.prepare(
+      "SELECT id, uid, name, category, type, stream_url, backup_url, logo_url, epg_id, tv_safe, sort_order FROM channels WHERE uid = ? AND is_active = 1 LIMIT 1"
+    )
+      .bind(uidFiltro)
+      .first();
+    return respostaJson({ ok: true, page: 1, limit: 1, total: row ? 1 : 0, has_more: false, items: row ? [row] : [] }, 200, request, env);
+  }
   const category = (reqUrl.searchParams.get("category") || "").trim();
   const q = (reqUrl.searchParams.get("q") || "").trim();
   const tvOnly = reqUrl.searchParams.get("tv_only") === "1";

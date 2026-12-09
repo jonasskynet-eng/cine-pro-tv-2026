@@ -479,17 +479,16 @@
         <button class="num-btn btn-send" onclick="enviarNumero()">IR ➔</button>
     </div>
 
-    <!-- ATALHOS DE CATEGORIA (ORDEM DOS GOSTOS DO JONAS) -->
+    <!-- ATALHOS DE CATEGORIA PADRONIZADOS (8 CATEGORIAS OFICIAIS) -->
     <div class="cat-shortcuts">
-        <button class="cat-btn" onclick="enviarComando('categoria', 'aberta')">📺 TV Aberta</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'discovery')">🔬 Discovery</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'filmes')">🎬 Filmes</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'series')">🍿 Séries</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'esportes')">⚽ Esportes</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'noticias')">📰 Notícias</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'infantil')">🧸 Desenhos</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'musica')">📻 Rádios</button>
-        <button class="cat-btn" onclick="enviarComando('categoria', 'religiosos')">⛪ Religiosos</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Canal Aberto')">📺 Canal Aberto</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Infantil')">🧸 Infantil</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Noticiário')">📰 Noticiário</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Esporte')">⚽ Esporte</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Filmes')">🎬 Filmes</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Música')">🎵 Música</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Rádio')">📻 Rádio</button>
+        <button class="cat-btn" onclick="filtrarEEnviarCategoria('Variedades')">🌟 Variedades</button>
     </div>
 
     <!-- MODO NUVEM QR CODE: ABAS AO VIVO / CANAIS / VÍDEOS + BUSCA RÁPIDA -->
@@ -517,15 +516,41 @@
         let bufferNum = '';
         let timerNum = null;
         const urlParams = new URLSearchParams(window.location.search);
-        const CLOUD_ROOM = (urlParams.get('room') || '').trim().toUpperCase();
+        let CLOUD_ROOM = (urlParams.get('room') || '').trim().toUpperCase();
         const CLOUD_API = (urlParams.get('api') || 'https://cinepro-tv-proxy.jonasskynet.workers.dev').replace(/\/+$/, '');
         let abaNuvemAtual = 'channels';
+        let catNuvemAtual = '';
+
+        function aplicarSalaAtiva(cod) {
+            CLOUD_ROOM = String(cod || '').trim().toUpperCase();
+            const badge = document.getElementById('cloudRoomBadge');
+            const lbl = document.getElementById('connLabel');
+            if (CLOUD_ROOM) {
+                if (badge) badge.textContent = 'Sala: ' + CLOUD_ROOM;
+                if (lbl) lbl.textContent = 'Nuvem QR • ' + CLOUD_ROOM;
+                carregarAbaNuvem('channels');
+            }
+        }
 
         if (CLOUD_ROOM) {
+            setTimeout(() => aplicarSalaAtiva(CLOUD_ROOM), 50);
+        } else {
             const badge = document.getElementById('cloudRoomBadge');
-            if (badge) badge.textContent = 'Sala: ' + CLOUD_ROOM;
-            const lbl = document.getElementById('connLabel');
-            if (lbl) lbl.textContent = 'Nuvem QR • ' + CLOUD_ROOM;
+            if (badge) {
+                badge.style.cursor = 'pointer';
+                badge.textContent = 'Digitar Sala QR';
+                badge.onclick = () => {
+                    const dig = prompt('Digite o código de 4 letras da Sala exibido na TV:');
+                    if (dig && dig.trim()) aplicarSalaAtiva(dig.trim());
+                };
+            }
+            setTimeout(() => carregarAbaNuvem('channels'), 80);
+        }
+
+        function filtrarEEnviarCategoria(cat) {
+            catNuvemAtual = cat;
+            enviarComando('categoria', cat);
+            carregarAbaNuvem('channels');
         }
 
         function vibrar() {
@@ -571,7 +596,7 @@
             if (!box) return;
             box.textContent = 'Carregando...';
             try {
-                let endpoint = `${CLOUD_API}/api/channels?page=1&limit=24&q=${encodeURIComponent(q)}`;
+                let endpoint = `${CLOUD_API}/api/channels?page=1&limit=40&q=${encodeURIComponent(q)}${catNuvemAtual ? '&category=' + encodeURIComponent(catNuvemAtual) : ''}`;
                 if (aba === 'live') endpoint = `${CLOUD_API}/api/events/live`;
                 if (aba === 'vod') endpoint = `${CLOUD_API}/api/vod?page=1&limit=24&q=${encodeURIComponent(q)}`;
                 const r = await fetch(endpoint);
