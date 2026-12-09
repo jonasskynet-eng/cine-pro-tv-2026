@@ -1,8 +1,9 @@
-const CACHE_NAME = 'cinepro-tv-v2026-perf4';
+const CACHE_NAME = 'cinepro-tv-v2026-cloud5';
 const APP_SHELL = [
     './',
     './index.html',
     './tv.html',
+    './tv_player_es5.html',
     './admin.html',
     './controle.html',
     './manifest.json',

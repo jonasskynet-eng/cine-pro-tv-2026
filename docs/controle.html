@@ -492,11 +492,41 @@
         <button class="cat-btn" onclick="enviarComando('categoria', 'religiosos')">⛪ Religiosos</button>
     </div>
 
+    <!-- MODO NUVEM QR CODE: ABAS AO VIVO / CANAIS / VÍDEOS + BUSCA RÁPIDA -->
+    <div id="cloudCatalogBox" style="width:100%;max-width:360px;margin-top:14px;background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:11px;font-weight:800;color:#6ee7b7;text-transform:uppercase;">Catálogo Nuvem (QR)</span>
+            <span id="cloudRoomBadge" style="font-size:11px;font-family:monospace;color:var(--amber);">Modo Local</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button type="button" class="cat-btn" style="flex:1;" onclick="carregarAbaNuvem('live')">⚡ Ao Vivo</button>
+            <button type="button" class="cat-btn" style="flex:1;" onclick="carregarAbaNuvem('channels')">📺 Canais</button>
+            <button type="button" class="cat-btn" style="flex:1;" onclick="carregarAbaNuvem('vod')">🎬 Vídeos</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input type="text" id="cloudSearchInput" placeholder="Buscar canal ou vídeo..." style="flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:#fff;font-size:12px;" oninput="carregarAbaNuvem(abaNuvemAtual)">
+        </div>
+        <div id="cloudListContainer" style="max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-muted);">
+            Escolha uma aba acima para enviar direto para a TV.
+        </div>
+    </div>
+
     <div id="toastHUD" class="toast">Comando enviado!</div>
 
     <script>
         let bufferNum = '';
         let timerNum = null;
+        const urlParams = new URLSearchParams(window.location.search);
+        const CLOUD_ROOM = (urlParams.get('room') || '').trim().toUpperCase();
+        const CLOUD_API = (urlParams.get('api') || 'https://cinepro-tv-proxy.jonasskynet.workers.dev').replace(/\/+$/, '');
+        let abaNuvemAtual = 'channels';
+
+        if (CLOUD_ROOM) {
+            const badge = document.getElementById('cloudRoomBadge');
+            if (badge) badge.textContent = 'Sala: ' + CLOUD_ROOM;
+            const lbl = document.getElementById('connLabel');
+            if (lbl) lbl.textContent = 'Nuvem QR • ' + CLOUD_ROOM;
+        }
 
         function vibrar() {
             if (navigator.vibrate) navigator.vibrate(25);
@@ -512,12 +542,54 @@
         async function enviarComando(cmd, val = '') {
             vibrar();
             try {
+                if (CLOUD_ROOM) {
+                    const mapAcao = { proximo: 'ch_up', anterior: 'ch_down', voltar: 'back', playpause: 'ok' };
+                    const action = mapAcao[cmd] || cmd;
+                    const resp = await fetch(`${CLOUD_API}/api/remote/cmd`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ room: CLOUD_ROOM, action, value: String(val || '') })
+                    });
+                    if (resp.ok) {
+                        mostrarAviso(`⚡ ${action.toUpperCase()} enviado à Sala ${CLOUD_ROOM}`);
+                    }
+                    return;
+                }
                 const resp = await fetch(`/api/comando?cmd=${encodeURIComponent(cmd)}&val=${encodeURIComponent(val)}`);
                 if (resp.ok) {
                     mostrarAviso(`⚡ ${cmd.toUpperCase()} enviado à TV`);
                 }
             } catch (err) {
                 mostrarAviso('⚠️ Falha ao conectar à TV');
+            }
+        }
+
+        async function carregarAbaNuvem(aba) {
+            abaNuvemAtual = aba;
+            const box = document.getElementById('cloudListContainer');
+            const q = (document.getElementById('cloudSearchInput')?.value || '').trim();
+            if (!box) return;
+            box.textContent = 'Carregando...';
+            try {
+                let endpoint = `${CLOUD_API}/api/channels?page=1&limit=24&q=${encodeURIComponent(q)}`;
+                if (aba === 'live') endpoint = `${CLOUD_API}/api/events/live`;
+                if (aba === 'vod') endpoint = `${CLOUD_API}/api/vod?page=1&limit=24&q=${encodeURIComponent(q)}`;
+                const r = await fetch(endpoint);
+                const d = await r.json();
+                const items = d.items || [];
+                if (!items.length) {
+                    box.textContent = 'Nenhum item encontrado nesta aba.';
+                    return;
+                }
+                box.innerHTML = items.map((it) => {
+                    const titulo = (it.title || it.name || 'Item').replace(/</g, '&lt;');
+                    const cat = (it.sport_category || it.category || '').replace(/</g, '&lt;');
+                    const val = aba === 'channels' ? (it.uid || '') : (it.stream_url || it.direct_stream_url || '');
+                    const acao = aba === 'channels' ? 'play_channel' : 'play_url';
+                    return `<button type="button" style="text-align:left;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:#fff;cursor:pointer;" onclick="enviarComando('${acao}', '${String(val).replace(/'/g, '')}')"><strong>${titulo}</strong><div style="font-size:10px;color:var(--text-muted);">${cat}</div></button>`;
+                }).join('');
+            } catch (e) {
+                box.textContent = 'Erro ao consultar Worker.';
             }
         }
 

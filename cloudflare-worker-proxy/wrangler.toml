@@ -3,6 +3,13 @@ main = "worker.js"
 compatibility_date = "2025-11-01"
 workers_dev = true
 
+[vars]
+ALLOWED_ORIGIN = "https://jonasskynet-eng.github.io"
+GITHUB_PAGES_BASE = "https://jonasskynet-eng.github.io/cine-pro-tv-2026"
+
+[triggers]
+crons = ["*/30 * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "cinepro-telemetria"

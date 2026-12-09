@@ -5,26 +5,110 @@
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, HEAD, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Admin-Senha",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, HEAD, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Senha",
   "Access-Control-Expose-Headers": "*",
 };
 
-function respostaCors(body, status = 200, extraHeaders = {}) {
+function obterCorsHeaders(request, env, forcePublic = false) {
+  if (forcePublic) {
+    return { ...CORS_HEADERS };
+  }
+  const reqOrigin = request && request.headers ? (request.headers.get("Origin") || "") : "";
+  const allowed = (env && env.ALLOWED_ORIGIN) ? String(env.ALLOWED_ORIGIN).trim() : "*";
+  let originOut = "*";
+  if (allowed && allowed !== "*") {
+    if (!reqOrigin) {
+      originOut = allowed;
+    } else if (
+      reqOrigin === allowed ||
+      reqOrigin.startsWith("http://localhost:") ||
+      reqOrigin.startsWith("http://127.0.0.1:") ||
+      reqOrigin === "null"
+    ) {
+      originOut = reqOrigin;
+    } else {
+      originOut = allowed;
+    }
+  }
+  return {
+    "Access-Control-Allow-Origin": originOut,
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, HEAD, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Senha",
+    "Access-Control-Expose-Headers": "*",
+    "Vary": "Origin",
+  };
+}
+
+function respostaCors(body, status = 200, extraHeaders = {}, request = null, env = null, forcePublic = true) {
+  const cors = obterCorsHeaders(request, env, forcePublic);
   return new Response(body, {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...cors,
       "Cache-Control": "no-store",
       ...extraHeaders,
     },
   });
 }
 
-function respostaJson(obj, status = 200) {
+function respostaJson(obj, status = 200, request = null, env = null, forcePublic = false) {
   return respostaCors(JSON.stringify(obj), status, {
     "Content-Type": "application/json; charset=utf-8",
-  });
+  }, request, env, forcePublic);
+}
+
+async function comEdgeCache(request, ttlSegundos, gerarFn) {
+  if (request.method !== "GET" || typeof caches === "undefined" || !caches.default) {
+    return await gerarFn();
+  }
+  const cache = caches.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  const hit = await cache.match(cacheKey);
+  if (hit) {
+    return hit;
+  }
+  const resp = await gerarFn();
+  if (resp && resp.status === 200) {
+    const clone = new Response(resp.body, resp);
+    clone.headers.set("Cache-Control", `public, max-age=${ttlSegundos}, s-maxage=${ttlSegundos}`);
+    try {
+      await cache.put(cacheKey, clone.clone());
+    } catch (_) {}
+    return clone;
+  }
+  return resp;
+}
+
+function gerarTraceId() {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch (_) {}
+  return "tr_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+}
+
+async function registrarAuditoria(env, { traceId, actor, action, entityType = "", entityId = "", status = "ok", details = {} }) {
+  if (!env || !env.DB) return;
+  try {
+    const agora = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO audit_logs (trace_id, actor, action, entity_type, entity_id, status, details_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        String(traceId || gerarTraceId()).slice(0, 64),
+        String(actor || "system").slice(0, 40),
+        String(action || "unknown").slice(0, 80),
+        String(entityType || "").slice(0, 40),
+        String(entityId || "").slice(0, 80),
+        status === "error" ? "error" : "ok",
+        JSON.stringify(details || {}).slice(0, 2000),
+        agora
+      )
+      .run();
+  } catch (_) {}
 }
 
 function ehHostPrivado(hostname) {
@@ -83,11 +167,33 @@ function detectarDispositivo(ua) {
   return "Navegador Web";
 }
 
+function validarAdminBearer(request, env) {
+  const esperada = (env && (env.ADMIN_TOKEN || env.ADMIN_SENHA))
+    ? String(env.ADMIN_TOKEN || env.ADMIN_SENHA)
+    : "";
+  if (!esperada) return false;
+  const auth = request.headers.get("Authorization") || "";
+  if (auth.toLowerCase().startsWith("bearer ")) {
+    const token = auth.slice(7).trim();
+    if (token && token === esperada) return true;
+  }
+  const xSenha = request.headers.get("X-Admin-Senha") || "";
+  if (xSenha && xSenha === esperada) return true;
+  return false;
+}
+
 function validarAdmin(request, env, urlObj) {
-  const esperada = (env && env.ADMIN_SENHA) ? String(env.ADMIN_SENHA) : "";
+  const esperada = (env && (env.ADMIN_SENHA || env.ADMIN_TOKEN))
+    ? String(env.ADMIN_SENHA || env.ADMIN_TOKEN)
+    : "";
+  if (!esperada) return false;
+  const auth = request.headers.get("Authorization") || "";
+  if (auth.toLowerCase().startsWith("bearer ") && auth.slice(7).trim() === esperada) {
+    return true;
+  }
   const recebida =
     request.headers.get("X-Admin-Senha") ||
-    urlObj.searchParams.get("senha") ||
+    (urlObj ? urlObj.searchParams.get("senha") : "") ||
     "";
   return recebida === esperada;
 }
@@ -610,6 +716,17 @@ function renderizarPainelHtml() {
     .erro { color: var(--danger); font-size: 13px; min-height: 18px; }
     .hidden { display: none; }
     .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+    .tabs-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .tab-btn {
+      background: #151922; color: var(--muted); border: 1px solid var(--line);
+      padding: 10px 16px; border-radius: 10px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: rgba(52,211,153,0.16); color: var(--accent); border-color: rgba(52,211,153,0.55);
+    }
+    .audit-frame {
+      width: 100%; height: 680px; border: 1px solid var(--line); border-radius: 12px; background: #0c0e12;
+    }
   </style>
 </head>
 <body>
@@ -635,6 +752,14 @@ function renderizarPainelHtml() {
       </div>
     </header>
 
+    <div class="tabs-bar">
+      <button type="button" class="tab-btn active" id="btnTabClientes" onclick="alternarAbaPainel('clientes')">👥 Aba 1 • Clientes, IPs &amp; Chaves</button>
+      <button type="button" class="tab-btn" id="btnTabConexao" onclick="alternarAbaPainel('conexao')">🛡️ Aba 2 • Conexão &amp; Auditor ao Vivo</button>
+      <button type="button" class="tab-btn" id="btnTabEventos" onclick="alternarAbaPainel('eventos')">⚡ Aba 3 • Eventos Ao Vivo</button>
+      <button type="button" class="tab-btn" id="btnTabAuditoria" onclick="alternarAbaPainel('auditoria')">📱 Aba 4 • IDs &amp; Auditoria</button>
+    </div>
+
+    <div id="abaClientesView">
     <div class="cards">
       <div class="card"><div class="card-lbl">Conectados Agora (últimos 2 min)</div><div class="card-val" id="cOnline">0</div></div>
       <div class="card"><div class="card-lbl">IPs Únicos nas últimas 24h</div><div class="card-val" id="cIps">0</div></div>
@@ -763,6 +888,103 @@ function renderizarPainelHtml() {
         </thead>
         <tbody id="tabelaEnquetes"></tbody>
       </table>
+    </div>
+    </div>
+
+    <div id="abaConexaoView" class="hidden">
+      <div class="cards">
+        <div class="card"><div class="card-lbl">Sua Conexão (Ping Real)</div><div class="card-val" id="audPingMs">-- ms</div></div>
+        <div class="card"><div class="card-lbl">MongoDB Atlas</div><div class="card-val" id="audMongoMs">-- ms</div></div>
+        <div class="card"><div class="card-lbl">Streams Testados</div><div class="card-val" id="audStreams">--</div></div>
+        <div class="card"><div class="card-lbl">Status do Auditor</div><div class="card-val" id="audStatusGeral" style="font-size:20px;">Aguardando</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🛡️ Conexão &amp; Auditor ao Vivo (Camila, Lucas e Marcos)</h2>
+          <div class="row">
+            <button type="button" class="btn-main" id="btnRodarAuditoriaAba" onclick="executarAuditoriaNaAba()">🔄 Executar Auditoria Completa Agora</button>
+            <a href="https://agente-whatsapp-jonas.onrender.com/escala" target="_blank" rel="noopener" class="btn-sec" style="text-decoration:none;padding:8px 12px;border-radius:8px;font-size:12.5px;font-weight:700;">💰 Custos &amp; Escala</a>
+            <a href="https://agente-whatsapp-jonas.onrender.com/auditor" target="_blank" rel="noopener" class="btn-sec" style="text-decoration:none;padding:8px 12px;border-radius:8px;font-size:12.5px;font-weight:700;">🛡️ Abrir Quadro Completo</a>
+          </div>
+        </div>
+        <div id="audAgentesBox" class="sub" style="margin-bottom:14px;">Clique em "Executar Auditoria Completa Agora" ou abra esta aba para testar a conexão e os 3 agentes em tempo real.</div>
+        <iframe id="iframeAuditorNuvem" class="audit-frame" data-src="https://agente-whatsapp-jonas.onrender.com/auditor" title="Quadro do Auditor ao Vivo"></iframe>
+      </div>
+    </div>
+
+    <div id="abaEventosView" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>⚡ Eventos Ao Vivo (1 Clique Liga/Desliga + URL Reserva)</h2>
+          <button type="button" class="btn-sec" onclick="carregarEventosAdmin()">🔄 Atualizar Eventos</button>
+        </div>
+        <div class="row" style="margin-bottom:14px;background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;border:1px solid var(--line);align-items:flex-end;">
+          <input type="text" id="evTitulo" placeholder="Título (ex: Brasileirão - Jogo 1)" style="min-width:210px;">
+          <input type="text" id="evCat" value="Futebol" placeholder="Esporte/Cat" style="width:130px;">
+          <input type="text" id="evUrl" placeholder="URL Stream Principal (.m3u8)" style="min-width:240px;flex:1;">
+          <input type="text" id="evBackup" placeholder="URL Reserva (Opcional)" style="min-width:200px;flex:1;">
+          <button type="button" class="btn-main" onclick="criarEventoAdmin()">+ Criar Evento</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Título &amp; Categoria</th>
+              <th>URL Principal</th>
+              <th>URL Reserva</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaEventosAdmin"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="abaAuditoriaView" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>📱 Dispositivos Rastreados (device_sessions)</h2>
+          <button type="button" class="btn-sec" onclick="carregarDevicesEAudit()">🔄 Atualizar IDs &amp; Logs</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Device ID</th>
+              <th>Plataforma</th>
+              <th>Último Canal UID</th>
+              <th>Visto por Último</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaDevicesAdmin"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>📜 Auditoria Robusta (audit_logs)</h2>
+          <div class="row">
+            <input type="text" id="filtroTraceId" placeholder="Filtrar trace_id..." style="width:200px;">
+            <select id="filtroAuditStatus">
+              <option value="">Todos Status</option>
+              <option value="ok">ok</option>
+              <option value="error">error</option>
+            </select>
+            <button type="button" class="btn-main" onclick="carregarDevicesEAudit()">Filtrar</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Trace ID</th>
+              <th>Ator</th>
+              <th>Ação</th>
+              <th>Entidade</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaAuditAdmin"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -1068,6 +1290,161 @@ function renderizarPainelHtml() {
       location.reload();
     };
 
+    let auditoriaAbaCarregada = false;
+
+    function alternarAbaPainel(aba) {
+      const ehClientes = aba === 'clientes';
+      const ehConexao = aba === 'conexao';
+      const ehEventos = aba === 'eventos';
+      const ehAuditoria = aba === 'auditoria';
+      document.getElementById('abaClientesView').classList.toggle('hidden', !ehClientes);
+      document.getElementById('abaConexaoView').classList.toggle('hidden', !ehConexao);
+      document.getElementById('abaEventosView').classList.toggle('hidden', !ehEventos);
+      document.getElementById('abaAuditoriaView').classList.toggle('hidden', !ehAuditoria);
+      document.getElementById('btnTabClientes').classList.toggle('active', ehClientes);
+      document.getElementById('btnTabConexao').classList.toggle('active', ehConexao);
+      document.getElementById('btnTabEventos').classList.toggle('active', ehEventos);
+      document.getElementById('btnTabAuditoria').classList.toggle('active', ehAuditoria);
+      if (ehConexao) {
+        const ifr = document.getElementById('iframeAuditorNuvem');
+        if (ifr && !ifr.getAttribute('src')) {
+          ifr.setAttribute('src', ifr.getAttribute('data-src'));
+        }
+        if (!auditoriaAbaCarregada) {
+          auditoriaAbaCarregada = true;
+          executarAuditoriaNaAba();
+        }
+      }
+      if (ehEventos) carregarEventosAdmin();
+      if (ehAuditoria) carregarDevicesEAudit();
+    }
+
+    async function carregarEventosAdmin() {
+      const tb = document.getElementById('tabelaEventosAdmin');
+      if (!tb) return;
+      try {
+        const r = await fetch('/api/admin/events', { headers: { 'Authorization': 'Bearer ' + senhaAtual } });
+        const d = await r.json();
+        const lista = d.items || [];
+        if (!lista.length) {
+          tb.innerHTML = '<tr><td colspan="5" class="sub">Nenhum evento cadastrado ainda.</td></tr>';
+          return;
+        }
+        tb.innerHTML = lista.map(function(ev) {
+          const st = Number(ev.is_active) === 1
+            ? '<span class="pill pill-on">🟢 NO AR</span>'
+            : '<span class="pill pill-off">⚪ Desligado</span>';
+          const uidEsc = esc(ev.uid);
+          return '<tr>'
+            + '<td>' + st + '</td>'
+            + '<td><strong>' + esc(ev.title) + '</strong><div class="sub">' + esc(ev.sport_category) + ' • ' + uidEsc + '</div></td>'
+            + '<td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;">' + esc(ev.stream_url) + '</td>'
+            + '<td class="mono" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">' + esc(ev.backup_url || '-') + '</td>'
+            + '<td class="row">'
+            + '<button type="button" class="btn-main" onclick="toggleEventoAdmin(\'' + uidEsc + '\',' + (Number(ev.is_active) === 1 ? 0 : 1) + ')">' + (Number(ev.is_active) === 1 ? 'Desligar' : 'Ligar Agora') + '</button>'
+            + '<button type="button" class="btn-sec" onclick="editarReservaEvento(\'' + uidEsc + '\')">Editar Reserva</button>'
+            + '</td></tr>';
+        }).join('');
+      } catch (e) {
+        tb.innerHTML = '<tr><td colspan="5" class="sub">Erro ao carregar eventos.</td></tr>';
+      }
+    }
+
+    async function criarEventoAdmin() {
+      const title = document.getElementById('evTitulo').value.trim();
+      const sport_category = document.getElementById('evCat').value.trim() || 'Esportes';
+      const stream_url = document.getElementById('evUrl').value.trim();
+      const backup_url = document.getElementById('evBackup').value.trim();
+      if (!title || !stream_url) { alert('Informe título e URL principal.'); return; }
+      await fetch('/api/admin/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + senhaAtual },
+        body: JSON.stringify({ title: title, sport_category: sport_category, stream_url: stream_url, backup_url: backup_url, is_active: 1 })
+      });
+      document.getElementById('evTitulo').value = '';
+      document.getElementById('evUrl').value = '';
+      document.getElementById('evBackup').value = '';
+      carregarEventosAdmin();
+    }
+
+    async function toggleEventoAdmin(uid, novoEstado) {
+      await fetch('/api/admin/events', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + senhaAtual },
+        body: JSON.stringify({ uid: uid, is_active: novoEstado })
+      });
+      carregarEventosAdmin();
+    }
+
+    async function editarReservaEvento(uid) {
+      const nova = prompt('Nova URL reserva para ' + uid + ':');
+      if (nova === null) return;
+      await fetch('/api/admin/events', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + senhaAtual },
+        body: JSON.stringify({ uid: uid, backup_url: nova.trim() })
+      });
+      carregarEventosAdmin();
+    }
+
+    async function carregarDevicesEAudit() {
+      const tbDev = document.getElementById('tabelaDevicesAdmin');
+      const tbAud = document.getElementById('tabelaAuditAdmin');
+      try {
+        const rDev = await fetch('/api/admin/devices', { headers: { 'Authorization': 'Bearer ' + senhaAtual } });
+        const dDev = await rDev.json();
+        const devs = dDev.items || [];
+        tbDev.innerHTML = devs.length ? devs.map(function(x) {
+          const dt = new Date(Number(x.last_seen_at || 0) * 1000).toLocaleString('pt-BR');
+          return '<tr><td class="mono">' + esc(x.device_id) + '</td><td>' + esc(x.platform) + '</td><td class="mono">' + esc(x.last_channel_uid || '-') + '</td><td class="sub">' + esc(dt) + '</td></tr>';
+        }).join('') : '<tr><td colspan="4" class="sub">Nenhum dispositivo rastreado ainda.</td></tr>';
+      } catch (_) {}
+      try {
+        const trace = (document.getElementById('filtroTraceId').value || '').trim();
+        const st = document.getElementById('filtroAuditStatus').value || '';
+        const q = '?trace_id=' + encodeURIComponent(trace) + '&status=' + encodeURIComponent(st);
+        const rAud = await fetch('/api/admin/audit' + q, { headers: { 'Authorization': 'Bearer ' + senhaAtual } });
+        const dAud = await rAud.json();
+        const logs = dAud.items || [];
+        tbAud.innerHTML = logs.length ? logs.map(function(l) {
+          const dt = new Date(Number(l.created_at || 0) * 1000).toLocaleString('pt-BR');
+          const pill = l.status === 'error' ? '<span class="pill pill-no">error</span>' : '<span class="pill pill-on">ok</span>';
+          return '<tr><td class="sub">' + esc(dt) + '</td><td class="mono">' + esc(l.trace_id) + '</td><td>' + esc(l.actor) + '</td><td>' + esc(l.action) + '</td><td class="mono">' + esc(l.entity_type + ':' + l.entity_id) + '</td><td>' + pill + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="sub">Nenhum log encontrado.</td></tr>';
+      } catch (_) {}
+    }
+
+    async function executarAuditoriaNaAba() {
+      const elPing = document.getElementById('audPingMs');
+      const elMongo = document.getElementById('audMongoMs');
+      const elStreams = document.getElementById('audStreams');
+      const elStatus = document.getElementById('audStatusGeral');
+      const elBox = document.getElementById('audAgentesBox');
+      if (elStatus) elStatus.textContent = 'Testando...';
+      try {
+        const t0 = performance.now();
+        await fetch('https://agente-whatsapp-jonas.onrender.com/api/auditor/ping?t=' + Date.now(), { cache: 'no-store' });
+        const pingMs = Math.round(performance.now() - t0);
+        if (elPing) elPing.textContent = pingMs + ' ms';
+
+        const r = await fetch('https://agente-whatsapp-jonas.onrender.com/api/auditor/executar', { method: 'POST' });
+        const d = await r.json();
+        const rede = d.rede || {};
+        const ag = d.agentes || {};
+        if (elMongo) elMongo.textContent = (rede.mongo_ms || 0) + ' ms';
+        if (elStreams) elStreams.textContent = (rede.streams_online || 0) + '/' + (rede.streams_testados || 0);
+        if (elStatus) elStatus.textContent = d.status_processo || 'ONLINE';
+        const resumoAg = ['Camila', 'Lucas', 'Marcos'].map(function(nomeAg) {
+          const okAg = ag[nomeAg] && ag[nomeAg].aprovada;
+          return (okAg ? '✅ ' : '⚠️ ') + nomeAg;
+        }).join(' • ');
+        if (elBox) elBox.textContent = 'Saúde dos agentes: ' + resumoAg + ' | VIP extras: ' + (rede.qtd_vip || 0);
+      } catch (e) {
+        if (elStatus) elStatus.textContent = 'Erro de rede';
+        if (elBox) elBox.textContent = 'Não foi possível consultar o servidor do Auditor agora.';
+      }
+    }
+
     if (senhaAtual) {
       carregarPainel().then(function(ok) {
         if (ok) timerAuto = setInterval(carregarPainel, 15000);
@@ -1078,16 +1455,763 @@ function renderizarPainelHtml() {
 </html>`;
 }
 
+// ============================================================================
+// ROTAS PÚBLICAS MULTIPLATAFORMA (TV-FIRST + EPG + PLAYLIST + REMOTE + TRACK)
+// ============================================================================
+
+async function tratarHomeApi(request, env) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  return comEdgeCache(request, 45, async () => {
+    const [resEv, resCats, resCh] = await Promise.all([
+      env.DB.prepare(
+        "SELECT id, uid, title, sport_category, stream_url, backup_url, poster_url, starts_at FROM live_events WHERE is_active = 1 ORDER BY starts_at ASC, id DESC LIMIT 12"
+      ).all(),
+      env.DB.prepare(
+        "SELECT category, COUNT(*) AS total FROM channels WHERE is_active = 1 GROUP BY category ORDER BY total DESC, category ASC"
+      ).all(),
+      env.DB.prepare(
+        "SELECT id, uid, name, category, type, stream_url, backup_url, logo_url, epg_id, tv_safe FROM channels WHERE is_active = 1 AND tv_safe = 1 ORDER BY sort_order ASC, id ASC LIMIT 12"
+      ).all(),
+    ]);
+    return respostaJson(
+      {
+        ok: true,
+        events: resEv.results || [],
+        categories: resCats.results || [],
+        channels: resCh.results || [],
+      },
+      200,
+      request,
+      env,
+      false
+    );
+  });
+}
+
+async function tratarChannelsApi(request, env, reqUrl) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const category = (reqUrl.searchParams.get("category") || "").trim();
+  const q = (reqUrl.searchParams.get("q") || "").trim();
+  const tvOnly = reqUrl.searchParams.get("tv_only") === "1";
+  const page = Math.max(1, parseInt(reqUrl.searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.max(1, Math.min(50, parseInt(reqUrl.searchParams.get("limit") || "24", 10) || 24));
+  const offset = (page - 1) * limit;
+
+  const where = ["is_active = 1"];
+  const params = [];
+  if (tvOnly) {
+    where.push("tv_safe = 1");
+  }
+  if (category && category.toLowerCase() !== "all" && category.toLowerCase() !== "todos") {
+    where.push("category = ?");
+    params.push(category);
+  }
+  if (q) {
+    where.push("name LIKE ?");
+    params.push(`%${q}%`);
+  }
+  const whereSql = where.join(" AND ");
+
+  const countRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM channels WHERE ${whereSql}`)
+    .bind(...params)
+    .first();
+  const total = Number(countRow?.total || 0);
+
+  const res = await env.DB.prepare(
+    `SELECT id, uid, name, category, type, stream_url, backup_url, logo_url, epg_id, tv_safe, sort_order
+     FROM channels WHERE ${whereSql}
+     ORDER BY sort_order ASC, id ASC
+     LIMIT ? OFFSET ?`
+  )
+    .bind(...params, limit, offset)
+    .all();
+
+  const items = res.results || [];
+  return respostaJson(
+    {
+      ok: true,
+      page,
+      limit,
+      total,
+      has_more: offset + items.length < total,
+      items,
+    },
+    200,
+    request,
+    env
+  );
+}
+
+async function tratarVodApi(request, env, reqUrl) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const category = (reqUrl.searchParams.get("category") || "").trim();
+  const q = (reqUrl.searchParams.get("q") || "").trim();
+  const page = Math.max(1, parseInt(reqUrl.searchParams.get("page") || "1", 10) || 1);
+  const limit = Math.max(1, Math.min(50, parseInt(reqUrl.searchParams.get("limit") || "24", 10) || 24));
+  const offset = (page - 1) * limit;
+
+  const where = ["is_active = 1"];
+  const params = [];
+  if (category && category.toLowerCase() !== "all") {
+    where.push("category = ?");
+    params.push(category);
+  }
+  if (q) {
+    where.push("title LIKE ?");
+    params.push(`%${q}%`);
+  }
+  const whereSql = where.join(" AND ");
+  const countRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM vod_youtube WHERE ${whereSql}`)
+    .bind(...params)
+    .first();
+  const total = Number(countRow?.total || 0);
+
+  const res = await env.DB.prepare(
+    `SELECT id, source_id, video_id, title, category, thumbnail_url, direct_stream_url, published_at
+     FROM vod_youtube WHERE ${whereSql}
+     ORDER BY published_at DESC, id DESC
+     LIMIT ? OFFSET ?`
+  )
+    .bind(...params, limit, offset)
+    .all();
+
+  const items = res.results || [];
+  return respostaJson(
+    {
+      ok: true,
+      page,
+      limit,
+      total,
+      has_more: offset + items.length < total,
+      items,
+    },
+    200,
+    request,
+    env
+  );
+}
+
+async function tratarEventsLiveApi(request, env) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const res = await env.DB.prepare(
+    "SELECT id, uid, title, sport_category, stream_url, backup_url, poster_url, starts_at FROM live_events WHERE is_active = 1 ORDER BY starts_at ASC, id DESC LIMIT 30"
+  ).all();
+  return respostaJson({ ok: true, items: res.results || [] }, 200, request, env);
+}
+
+async function tratarEpgApi(request, env, reqUrl) {
+  const idsRaw = (reqUrl.searchParams.get("ids") || "").trim();
+  const ids = idsRaw ? idsRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 30) : [];
+  const basePages = (env && env.GITHUB_PAGES_BASE) ? env.GITHUB_PAGES_BASE : "https://jonasskynet-eng.github.io/cine-pro-tv-2026";
+  let epgData = {};
+  try {
+    const r = await fetch(`${basePages}/epg_br.json`, { cf: { cacheTtl: 300, cacheEverything: true } });
+    if (r.ok) {
+      epgData = await r.json();
+    }
+  } catch (_) {}
+
+  const items = {};
+  for (const id of ids) {
+    const entrada = epgData[id] || epgData[id.toLowerCase()] || null;
+    items[id] = entrada
+      ? {
+          now: entrada.atual || entrada.now || "Programação Ao Vivo",
+          next: entrada.proximo || entrada.next || "A seguir: Programação Normal",
+        }
+      : { now: "Transmissão Ao Vivo", next: "A seguir: Grade Contínua" };
+  }
+  return respostaJson({ ok: true, items }, 200, request, env);
+}
+
+async function tratarPlaylistM3u8(request, env) {
+  if (!env || !env.DB) return respostaCors("#EXTM3U\n", 200, { "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8" }, request, env, true);
+  return comEdgeCache(request, 60, async () => {
+    const [resEv, resCh] = await Promise.all([
+      env.DB.prepare(
+        "SELECT uid, title, sport_category, stream_url, poster_url FROM live_events WHERE is_active = 1 ORDER BY starts_at ASC, id DESC LIMIT 30"
+      ).all(),
+      env.DB.prepare(
+        "SELECT uid, name, category, stream_url, logo_url, epg_id FROM channels WHERE is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 500"
+      ).all(),
+    ]);
+    const linhas = ["#EXTM3U"];
+    for (const ev of (resEv.results || [])) {
+      linhas.push(`#EXTINF:-1 tvg-id="${ev.uid}" tvg-logo="${ev.poster_url || ""}" group-title="AO VIVO • ${ev.sport_category || "EVENTOS"}",⚡ ${ev.title}`);
+      linhas.push(ev.stream_url);
+    }
+    for (const ch of (resCh.results || [])) {
+      linhas.push(`#EXTINF:-1 tvg-id="${ch.epg_id || ch.uid}" tvg-logo="${ch.logo_url || ""}" group-title="${ch.category || "Geral"}",${ch.name}`);
+      linhas.push(ch.stream_url);
+    }
+    return respostaCors(
+      linhas.join("\n") + "\n",
+      200,
+      { "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8" },
+      request,
+      env,
+      true
+    );
+  });
+}
+
+async function tratarMsxMenuJson(request, env) {
+  if (!env || !env.DB) return respostaJson({ name: "CinePro TV", menu: [] }, 200, request, env, true);
+  return comEdgeCache(request, 60, async () => {
+    const [resEv, resCh] = await Promise.all([
+      env.DB.prepare(
+        "SELECT uid, title, sport_category, stream_url, poster_url FROM live_events WHERE is_active = 1 ORDER BY starts_at ASC, id DESC LIMIT 20"
+      ).all(),
+      env.DB.prepare(
+        "SELECT uid, name, category, stream_url, logo_url FROM channels WHERE is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 120"
+      ).all(),
+    ]);
+    const itens = [];
+    for (const ev of (resEv.results || [])) {
+      itens.push({
+        title: `⚡ ${ev.title}`,
+        label: ev.sport_category || "Ao Vivo",
+        image: ev.poster_url || "",
+        action: `video:${ev.stream_url}`,
+      });
+    }
+    for (const ch of (resCh.results || [])) {
+      itens.push({
+        title: ch.name,
+        label: ch.category || "TV",
+        image: ch.logo_url || "",
+        action: `video:${ch.stream_url}`,
+      });
+    }
+    return respostaJson(
+      {
+        name: "CinePro TV 2026",
+        version: "2.0.0",
+        parameter: "menu:request:interaction:init",
+        pages: [{ headline: "Ao Vivo & Canais", items: itens }],
+      },
+      200,
+      request,
+      env,
+      true
+    );
+  });
+}
+
+async function tratarRemoteCmd(request, env) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  let body = {};
+  try { body = await request.json(); } catch { return respostaJson({ ok: false, erro: "JSON inválido" }, 400, request, env); }
+  const room = String(body.room || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
+  const action = String(body.action || "").trim().slice(0, 40);
+  const value = String(body.value ?? "").trim().slice(0, 500);
+  if (!room || !action) {
+    return respostaJson({ ok: false, erro: "room e action obrigatórios" }, 400, request, env);
+  }
+  const agora = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM remote_queue WHERE created_at < ?").bind(agora - 120).run();
+  const info = await env.DB.prepare(
+    "INSERT INTO remote_queue (room, action, value, created_at) VALUES (?, ?, ?, ?)"
+  )
+    .bind(room, action, value, agora)
+    .run();
+  return respostaJson({ ok: true, id: info?.meta?.last_row_id || 0, room, action }, 200, request, env);
+}
+
+async function tratarRemotePoll(request, env, reqUrl) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const room = String(reqUrl.searchParams.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
+  const since = Math.max(0, parseInt(reqUrl.searchParams.get("since") || "0", 10) || 0);
+  if (!room) {
+    return respostaJson({ ok: false, erro: "room obrigatório" }, 400, request, env);
+  }
+  const agora = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM remote_queue WHERE created_at < ?").bind(agora - 120).run();
+  const res = await env.DB.prepare(
+    "SELECT id, action, value, created_at FROM remote_queue WHERE room = ? AND id > ? ORDER BY id ASC LIMIT 20"
+  )
+    .bind(room, since)
+    .all();
+  const cmds = res.results || [];
+  const nextSince = cmds.length ? cmds[cmds.length - 1].id : since;
+  return respostaJson({ ok: true, room, since: nextSince, commands: cmds }, 200, request, env);
+}
+
+async function tratarTrackPing(request, env) {
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  let body = {};
+  try { body = await request.json(); } catch { body = {}; }
+  const deviceId = String(body.device_id || "").trim().slice(0, 80);
+  if (!deviceId) {
+    return respostaJson({ ok: false, erro: "device_id obrigatório" }, 400, request, env);
+  }
+  const platform = String(body.platform || "tv_es5").trim().slice(0, 24);
+  const lastChannelUid = String(body.last_channel_uid || "").trim().slice(0, 80);
+  const agora = Math.floor(Date.now() / 1000);
+  await env.DB.prepare(
+    `INSERT INTO device_sessions (device_id, platform, last_channel_uid, last_seen_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(device_id) DO UPDATE SET
+       platform = excluded.platform,
+       last_channel_uid = CASE WHEN excluded.last_channel_uid <> '' THEN excluded.last_channel_uid ELSE device_sessions.last_channel_uid END,
+       last_seen_at = excluded.last_seen_at`
+  )
+    .bind(deviceId, platform, lastChannelUid, agora)
+    .run();
+  return respostaJson({ ok: true, device_id: deviceId, last_seen_at: agora }, 200, request, env);
+}
+
+// ============================================================================
+// ROTAS PROTEGIDAS (AUTHORIZATION: BEARER <ADMIN_TOKEN>) + CRON TRIGGERS
+// ============================================================================
+
+async function tratarAdminEvents(request, env) {
+  if (!validarAdminBearer(request, env)) {
+    return respostaJson({ ok: false, erro: "Token administrativo ausente ou inválido." }, 401, request, env);
+  }
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+
+  if (request.method === "GET") {
+    const res = await env.DB.prepare("SELECT * FROM live_events ORDER BY is_active DESC, updated_at DESC LIMIT 100").all();
+    return respostaJson({ ok: true, items: res.results || [] }, 200, request, env);
+  }
+
+  let body = {};
+  try { body = await request.json(); } catch { return respostaJson({ ok: false, erro: "JSON inválido" }, 400, request, env); }
+  const agora = Math.floor(Date.now() / 1000);
+  const traceId = gerarTraceId();
+
+  if (request.method === "POST") {
+    const uid = String(body.uid || ("ev_" + agora.toString(36))).trim().slice(0, 64);
+    const title = String(body.title || "").trim().slice(0, 160);
+    const streamUrl = String(body.stream_url || "").trim();
+    if (!title || !streamUrl) {
+      return respostaJson({ ok: false, erro: "title e stream_url obrigatórios" }, 400, request, env);
+    }
+    const sportCategory = String(body.sport_category || "Esportes").trim().slice(0, 60);
+    const backupUrl = String(body.backup_url || "").trim();
+    const posterUrl = String(body.poster_url || "").trim();
+    const startsAt = String(body.starts_at || new Date().toISOString()).trim().slice(0, 40);
+    const isActive = Number(body.is_active) === 1 ? 1 : 0;
+
+    await env.DB.prepare(
+      `INSERT INTO live_events (uid, title, sport_category, stream_url, backup_url, poster_url, starts_at, is_active, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET
+         title = excluded.title, sport_category = excluded.sport_category,
+         stream_url = excluded.stream_url, backup_url = excluded.backup_url,
+         poster_url = excluded.poster_url, starts_at = excluded.starts_at,
+         is_active = excluded.is_active, updated_at = excluded.updated_at`
+    )
+      .bind(uid, title, sportCategory, streamUrl, backupUrl, posterUrl, startsAt, isActive, agora)
+      .run();
+
+    await registrarAuditoria(env, { traceId, actor: "admin", action: "event_upsert", entityType: "live_events", entityId: uid, status: "ok", details: { is_active: isActive, title } });
+    return respostaJson({ ok: true, uid, trace_id: traceId }, 200, request, env);
+  }
+
+  if (request.method === "PATCH") {
+    const uid = String(body.uid || "").trim();
+    if (!uid) return respostaJson({ ok: false, erro: "uid obrigatório" }, 400, request, env);
+    const sets = ["updated_at = ?"];
+    const binds = [agora];
+    for (const campo of ["title", "sport_category", "stream_url", "backup_url", "poster_url", "starts_at"]) {
+      if (body[campo] !== undefined) {
+        sets.push(`${campo} = ?`);
+        binds.push(String(body[campo]).trim());
+      }
+    }
+    if (body.is_active !== undefined) {
+      sets.push("is_active = ?");
+      binds.push(Number(body.is_active) === 1 ? 1 : 0);
+    }
+    binds.push(uid);
+    await env.DB.prepare(`UPDATE live_events SET ${sets.join(", ")} WHERE uid = ?`).bind(...binds).run();
+    await registrarAuditoria(env, { traceId, actor: "admin", action: "event_patch", entityType: "live_events", entityId: uid, status: "ok", details: body });
+    return respostaJson({ ok: true, uid, trace_id: traceId }, 200, request, env);
+  }
+
+  return respostaJson({ ok: false, erro: "Método não suportado" }, 405, request, env);
+}
+
+async function tratarAdminChannels(request, env, reqUrl) {
+  if (!validarAdminBearer(request, env)) {
+    return respostaJson({ ok: false, erro: "Token administrativo ausente ou inválido." }, 401, request, env);
+  }
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+
+  if (request.method === "GET") {
+    const limit = Math.max(1, Math.min(200, parseInt(reqUrl.searchParams.get("limit") || "100", 10) || 100));
+    const res = await env.DB.prepare("SELECT * FROM channels ORDER BY sort_order ASC, id ASC LIMIT ?").bind(limit).all();
+    return respostaJson({ ok: true, items: res.results || [] }, 200, request, env);
+  }
+
+  let body = {};
+  try { body = await request.json(); } catch { return respostaJson({ ok: false, erro: "JSON inválido" }, 400, request, env); }
+  const agora = Math.floor(Date.now() / 1000);
+  const traceId = gerarTraceId();
+
+  if (request.method === "POST") {
+    const uid = String(body.uid || ("ch_" + agora.toString(36))).trim().slice(0, 64);
+    const name = String(body.name || "").trim().slice(0, 120);
+    const streamUrl = String(body.stream_url || "").trim();
+    if (!name || !streamUrl) return respostaJson({ ok: false, erro: "name e stream_url obrigatórios" }, 400, request, env);
+    const category = String(body.category || "Geral").trim().slice(0, 60);
+    const type = body.type === "radio" ? "radio" : "tv";
+    const backupUrl = String(body.backup_url || "").trim();
+    const logoUrl = String(body.logo_url || "").trim();
+    const epgId = String(body.epg_id || "").trim();
+    const tvSafe = body.tv_safe === 0 ? 0 : 1;
+    const isActive = body.is_active === 0 ? 0 : 1;
+    const sortOrder = parseInt(body.sort_order ?? 1000, 10) || 1000;
+
+    await env.DB.prepare(
+      `INSERT INTO channels (uid, name, category, type, stream_url, backup_url, logo_url, epg_id, tv_safe, is_active, fail_count, sort_order, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET
+         name = excluded.name, category = excluded.category, type = excluded.type,
+         stream_url = excluded.stream_url, backup_url = excluded.backup_url, logo_url = excluded.logo_url,
+         epg_id = excluded.epg_id, tv_safe = excluded.tv_safe, is_active = excluded.is_active,
+         sort_order = excluded.sort_order, updated_at = excluded.updated_at`
+    )
+      .bind(uid, name, category, type, streamUrl, backupUrl, logoUrl, epgId, tvSafe, isActive, sortOrder, agora)
+      .run();
+
+    await registrarAuditoria(env, { traceId, actor: "admin", action: "channel_upsert", entityType: "channels", entityId: uid, status: "ok", details: { name, category } });
+    return respostaJson({ ok: true, uid, trace_id: traceId }, 200, request, env);
+  }
+
+  if (request.method === "PATCH") {
+    const uid = String(body.uid || "").trim();
+    if (!uid) return respostaJson({ ok: false, erro: "uid obrigatório" }, 400, request, env);
+    const sets = ["updated_at = ?"];
+    const binds = [agora];
+    for (const campo of ["name", "category", "type", "stream_url", "backup_url", "logo_url", "epg_id"]) {
+      if (body[campo] !== undefined) {
+        sets.push(`${campo} = ?`);
+        binds.push(String(body[campo]).trim());
+      }
+    }
+    for (const numCampo of ["tv_safe", "is_active", "fail_count", "sort_order"]) {
+      if (body[numCampo] !== undefined) {
+        sets.push(`${numCampo} = ?`);
+        binds.push(parseInt(body[numCampo], 10) || 0);
+      }
+    }
+    binds.push(uid);
+    await env.DB.prepare(`UPDATE channels SET ${sets.join(", ")} WHERE uid = ?`).bind(...binds).run();
+    await registrarAuditoria(env, { traceId, actor: "admin", action: "channel_patch", entityType: "channels", entityId: uid, status: "ok", details: body });
+    return respostaJson({ ok: true, uid, trace_id: traceId }, 200, request, env);
+  }
+
+  return respostaJson({ ok: false, erro: "Método não suportado" }, 405, request, env);
+}
+
+async function tratarAdminYoutubeSources(request, env) {
+  if (!validarAdminBearer(request, env)) {
+    return respostaJson({ ok: false, erro: "Token administrativo ausente ou inválido." }, 401, request, env);
+  }
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+
+  if (request.method === "GET") {
+    const res = await env.DB.prepare("SELECT * FROM youtube_sources ORDER BY id DESC LIMIT 100").all();
+    return respostaJson({ ok: true, items: res.results || [] }, 200, request, env);
+  }
+  let body = {};
+  try { body = await request.json(); } catch { return respostaJson({ ok: false, erro: "JSON inválido" }, 400, request, env); }
+  const externalId = String(body.external_id || "").trim().slice(0, 80);
+  const title = String(body.title || "").trim().slice(0, 120);
+  if (!externalId || !title) {
+    return respostaJson({ ok: false, erro: "external_id e title obrigatórios" }, 400, request, env);
+  }
+  const sourceType = body.source_type === "playlist" ? "playlist" : "channel";
+  const category = String(body.category || "Vídeos").trim().slice(0, 60);
+  const isActive = body.is_active === 0 ? 0 : 1;
+  const traceId = gerarTraceId();
+
+  await env.DB.prepare(
+    `INSERT INTO youtube_sources (source_type, external_id, title, category, is_active)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(external_id) DO UPDATE SET
+       source_type = excluded.source_type, title = excluded.title,
+       category = excluded.category, is_active = excluded.is_active`
+  )
+    .bind(sourceType, externalId, title, category, isActive)
+    .run();
+  await registrarAuditoria(env, { traceId, actor: "admin", action: "youtube_source_upsert", entityType: "youtube_sources", entityId: externalId, status: "ok", details: { title, sourceType } });
+  return respostaJson({ ok: true, external_id: externalId, trace_id: traceId }, 200, request, env);
+}
+
+async function tratarAdminAudit(request, env, reqUrl) {
+  if (!validarAdminBearer(request, env)) {
+    return respostaJson({ ok: false, erro: "Token administrativo ausente ou inválido." }, 401, request, env);
+  }
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const traceId = (reqUrl.searchParams.get("trace_id") || "").trim();
+  const status = (reqUrl.searchParams.get("status") || "").trim();
+  const actor = (reqUrl.searchParams.get("actor") || "").trim();
+  const limit = Math.max(1, Math.min(200, parseInt(reqUrl.searchParams.get("limit") || "50", 10) || 50));
+
+  const where = ["1=1"];
+  const params = [];
+  if (traceId) { where.push("trace_id = ?"); params.push(traceId); }
+  if (status) { where.push("status = ?"); params.push(status); }
+  if (actor) { where.push("actor = ?"); params.push(actor); }
+
+  const res = await env.DB.prepare(
+    `SELECT * FROM audit_logs WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`
+  )
+    .bind(...params, limit)
+    .all();
+  return respostaJson({ ok: true, items: res.results || [] }, 200, request, env);
+}
+
+async function tratarAdminDevices(request, env, reqUrl) {
+  if (!validarAdminBearer(request, env)) {
+    return respostaJson({ ok: false, erro: "Token administrativo ausente ou inválido." }, 401, request, env);
+  }
+  if (!env || !env.DB) return respostaJson({ ok: false, erro: "D1 não configurado" }, 500, request, env);
+  const platform = (reqUrl.searchParams.get("platform") || "").trim();
+  const limit = Math.max(1, Math.min(200, parseInt(reqUrl.searchParams.get("limit") || "100", 10) || 100));
+  const res = platform
+    ? await env.DB.prepare("SELECT * FROM device_sessions WHERE platform = ? ORDER BY last_seen_at DESC LIMIT ?").bind(platform, limit).all()
+    : await env.DB.prepare("SELECT * FROM device_sessions ORDER BY last_seen_at DESC LIMIT ?").bind(limit).all();
+  return respostaJson({ ok: true, items: res.results || [] }, 200, request, env);
+}
+
+function extrairEntriesRssYoutube(xmlText) {
+  const entries = [];
+  const matches = xmlText.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  for (const bloco of matches) {
+    const vidM = bloco.match(/<yt:videoId>([^<]+)<\/yt:videoId>/);
+    const titleM = bloco.match(/<title>([^<]+)<\/title>/);
+    const pubM = bloco.match(/<published>([^<]+)<\/published>/);
+    if (vidM && vidM[1]) {
+      const videoId = vidM[1].trim();
+      entries.push({
+        video_id: videoId,
+        title: titleM ? titleM[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() : videoId,
+        published_at: pubM ? pubM[1].trim() : "",
+        thumbnail_url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      });
+    }
+  }
+  return entries;
+}
+
+async function sincronizarYoutubeRss(env, actor = "cron_youtube") {
+  if (!env || !env.DB) return { ok: false, inseridos: 0 };
+  const traceId = gerarTraceId();
+  const agora = Math.floor(Date.now() / 1000);
+  let totalInseridos = 0;
+  let fontesProcessadas = 0;
+
+  try {
+    const res = await env.DB.prepare(
+      "SELECT * FROM youtube_sources WHERE is_active = 1 ORDER BY last_synced_at ASC LIMIT 10"
+    ).all();
+    const fontes = res.results || [];
+    for (const f of fontes) {
+      fontesProcessadas++;
+      const param = f.source_type === "playlist" ? "playlist_id" : "channel_id";
+      const feedUrl = `https://www.youtube.com/feeds/videos.xml?${param}=${encodeURIComponent(f.external_id)}`;
+      const resp = await fetch(feedUrl, { headers: { "User-Agent": "CineProTV-Sync/2.0" } });
+      if (!resp.ok) continue;
+      const xml = await resp.text();
+      const entries = extrairEntriesRssYoutube(xml);
+      let novoLast = f.last_video_id || "";
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        if (i === 0) novoLast = e.video_id;
+        if (f.last_video_id && e.video_id === f.last_video_id) break;
+        const ins = await env.DB.prepare(
+          `INSERT OR IGNORE INTO vod_youtube (source_id, video_id, title, category, thumbnail_url, direct_stream_url, published_at, is_active)
+           VALUES (?, ?, ?, ?, ?, '', ?, 1)`
+        )
+          .bind(f.id, e.video_id, e.title, f.category || "Vídeos", e.thumbnail_url, e.published_at)
+          .run();
+        if (ins?.meta?.changes) totalInseridos += Number(ins.meta.changes);
+      }
+      await env.DB.prepare("UPDATE youtube_sources SET last_video_id = ?, last_synced_at = ? WHERE id = ?")
+        .bind(novoLast, agora, f.id)
+        .run();
+    }
+    await registrarAuditoria(env, {
+      traceId,
+      actor,
+      action: "youtube_rss_sync",
+      entityType: "youtube_sources",
+      entityId: String(fontesProcessadas),
+      status: "ok",
+      details: { fontesProcessadas, totalInseridos },
+    });
+    return { ok: true, trace_id: traceId, fontes: fontesProcessadas, inseridos: totalInseridos };
+  } catch (err) {
+    await registrarAuditoria(env, {
+      traceId,
+      actor,
+      action: "youtube_rss_sync",
+      entityType: "youtube_sources",
+      entityId: String(fontesProcessadas),
+      status: "error",
+      details: { erro: String(err?.message || err) },
+    });
+    return { ok: false, trace_id: traceId, erro: String(err?.message || err) };
+  }
+}
+
+async function executarHealthCheckCanais(env, actor = "cron_health", lote = 8) {
+  if (!env || !env.DB) return { ok: false };
+  const traceId = gerarTraceId();
+  const agora = Math.floor(Date.now() / 1000);
+  let testados = 0;
+  let falhos = 0;
+  let desativados = 0;
+
+  try {
+    const res = await env.DB.prepare(
+      "SELECT id, uid, name, stream_url, fail_count FROM channels WHERE is_active = 1 ORDER BY updated_at ASC LIMIT ?"
+    )
+      .bind(lote)
+      .all();
+    const canais = res.results || [];
+    for (const ch of canais) {
+      testados++;
+      let vivo = false;
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 5000);
+        const r = await fetch(ch.stream_url, {
+          method: "HEAD",
+          redirect: "follow",
+          signal: ctrl.signal,
+          headers: { "User-Agent": "CineProTV-Health/2.0" },
+        });
+        clearTimeout(tid);
+        if (r.status >= 200 && r.status < 400) {
+          vivo = true;
+        } else if (r.status === 405) {
+          const r2 = await fetch(ch.stream_url, { method: "GET", redirect: "follow" });
+          vivo = r2.status >= 200 && r2.status < 400;
+        }
+      } catch (_) {
+        vivo = false;
+      }
+
+      if (vivo) {
+        await env.DB.prepare("UPDATE channels SET fail_count = 0, updated_at = ? WHERE id = ?")
+          .bind(agora, ch.id)
+          .run();
+      } else {
+        falhos++;
+        const novoFail = Number(ch.fail_count || 0) + 1;
+        const ativo = novoFail >= 3 ? 0 : 1;
+        if (ativo === 0) desativados++;
+        await env.DB.prepare("UPDATE channels SET fail_count = ?, is_active = ?, updated_at = ? WHERE id = ?")
+          .bind(novoFail, ativo, agora, ch.id)
+          .run();
+      }
+    }
+    await registrarAuditoria(env, {
+      traceId,
+      actor,
+      action: "channel_health_batch",
+      entityType: "channels",
+      entityId: `batch_${testados}`,
+      status: "ok",
+      details: { testados, falhos, desativados },
+    });
+    return { ok: true, trace_id: traceId, testados, falhos, desativados };
+  } catch (err) {
+    await registrarAuditoria(env, {
+      traceId,
+      actor,
+      action: "channel_health_batch",
+      entityType: "channels",
+      entityId: "batch",
+      status: "error",
+      details: { erro: String(err?.message || err) },
+    });
+    return { ok: false, trace_id: traceId };
+  }
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      Promise.all([
+        sincronizarYoutubeRss(env, "cron_youtube"),
+        executarHealthCheckCanais(env, "cron_health", 8),
+      ])
+    );
+  },
+
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
-      return respostaCors(null, 204);
+      return respostaCors(null, 204, {}, request, env, false);
     }
 
     const reqUrl = new URL(request.url);
     const path = reqUrl.pathname;
 
     try {
+      // Novas rotas públicas multiplataforma (TV-First + Remote + Track)
+      if (path === "/api/home" && request.method === "GET") {
+        return await tratarHomeApi(request, env);
+      }
+      if (path === "/api/channels" && request.method === "GET") {
+        return await tratarChannelsApi(request, env, reqUrl);
+      }
+      if (path === "/api/vod" && request.method === "GET") {
+        return await tratarVodApi(request, env, reqUrl);
+      }
+      if (path === "/api/events/live" && request.method === "GET") {
+        return await tratarEventsLiveApi(request, env);
+      }
+      if (path === "/api/epg" && request.method === "GET") {
+        return await tratarEpgApi(request, env, reqUrl);
+      }
+      if (path === "/playlist.m3u8" && request.method === "GET") {
+        return await tratarPlaylistM3u8(request, env);
+      }
+      if (path === "/msx/menu.json" && request.method === "GET") {
+        return await tratarMsxMenuJson(request, env);
+      }
+      if (path === "/api/remote/cmd" && request.method === "POST") {
+        return await tratarRemoteCmd(request, env);
+      }
+      if (path === "/api/remote/poll" && request.method === "GET") {
+        return await tratarRemotePoll(request, env, reqUrl);
+      }
+      if (path === "/api/track/ping" && request.method === "POST") {
+        return await tratarTrackPing(request, env);
+      }
+
+      // Novas rotas protegidas (Authorization: Bearer <ADMIN_TOKEN>)
+      if (path === "/api/admin/events") {
+        return await tratarAdminEvents(request, env);
+      }
+      if (path === "/api/admin/channels") {
+        return await tratarAdminChannels(request, env, reqUrl);
+      }
+      if (path === "/api/admin/youtube-sources") {
+        return await tratarAdminYoutubeSources(request, env);
+      }
+      if (path === "/api/admin/audit" && request.method === "GET") {
+        return await tratarAdminAudit(request, env, reqUrl);
+      }
+      if (path === "/api/admin/devices" && request.method === "GET") {
+        return await tratarAdminDevices(request, env, reqUrl);
+      }
+      if (path === "/api/sync/youtube" && request.method === "POST") {
+        if (!validarAdminBearer(request, env)) {
+          return respostaJson({ ok: false, erro: "Token administrativo ausente ou inválido." }, 401, request, env);
+        }
+        const resSync = await sincronizarYoutubeRss(env, "admin");
+        return respostaJson(resSync, resSync.ok ? 200 : 500, request, env);
+      }
+
+      // Rotas legadas preservadas 100%
       if (path === "/ping") {
         return await tratarPing(request, env, reqUrl);
       }

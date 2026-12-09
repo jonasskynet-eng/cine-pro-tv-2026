@@ -1,0 +1,46 @@
+name: Sync MongoDB Atlas e Cloudflare D1
+
+on:
+  schedule:
+    # Roda diariamente às 06:15 UTC (03:15 BRT) sem depender de PC ligado
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+    inputs:
+      direction:
+        description: 'Direção da sincronização'
+        required: true
+        default: 'd1-to-mongo'
+        type: choice
+        options:
+          - d1-to-mongo
+          - mongo-to-d1
+
+jobs:
+  sync-nuvem:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependências MongoDB
+        run: pip install --no-cache-dir pymongo dnspython
+
+      - name: Executar sincronização MongoDB <-> D1
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          MONGO_DB_NAME: ${{ secrets.MONGO_DB_NAME }}
+        run: |
+          if [ -z "$MONGO_URI" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "Secrets ainda não configurados (MONGO_URI / CLOUDFLARE_API_TOKEN). Pulando sem erro."
+            exit 0
+          fi
+          DIR="${{ github.event.inputs.direction || 'd1-to-mongo' }}"
+          python ECOSSISTEMA_STREAMING_IPTV/sync_mongo_d1.py --direction "$DIR"
