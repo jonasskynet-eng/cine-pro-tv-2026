@@ -4474,7 +4474,7 @@ html_code = f"""<!DOCTYPE html>
             try {{
                 const arr = JSON.parse(localStorage.getItem(CHAVE_MEUS_CANAIS) || '[]');
                 if (!Array.isArray(arr)) return [];
-                const limpos = arr.filter(item => item && item.url && !/^canal\s*m3u(\s+\d+)?$/i.test((item.nome || '').trim()));
+                const limpos = arr.filter(item => item && item.url && !/^canal\\s*m3u(\\s+\\d+)?$/i.test((item.nome || '').trim()));
                 if (limpos.length !== arr.length) {{
                     localStorage.setItem(CHAVE_MEUS_CANAIS, JSON.stringify(limpos));
                 }}
