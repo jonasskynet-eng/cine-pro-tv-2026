@@ -6495,7 +6495,10 @@ docs_dir = BASE_DIR.parent / "docs"
 docs_dir.mkdir(parents=True, exist_ok=True)
 html_docs_path = docs_dir / "index.html"
 
-if html_docs_path.exists() and "netflixCatalogOverlay" in html_docs_path.read_text(encoding="utf-8", errors="ignore"):
+if html_docs_path.exists() and (
+    "netflixCatalogOverlay" in html_docs_path.read_text(encoding="utf-8", errors="ignore")
+    or "CINETV_REDIRECT_CLOUDFLARE" in html_docs_path.read_text(encoding="utf-8", errors="ignore")
+):
     shutil.copyfile(html_docs_path, html_saida_path)
     shutil.copyfile(html_docs_path, html_desktop_path)
 else:
