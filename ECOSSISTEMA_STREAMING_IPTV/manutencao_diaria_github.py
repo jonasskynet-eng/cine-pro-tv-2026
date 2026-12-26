@@ -73,10 +73,13 @@ def main():
     conn.close()
     print(f"Auditoria concluída: {atualizados} atualizados | {desativados} links mortos (404/410) desativados.")
 
-    print("=== [3/4] Atualizando Guia de Programação (EPG) Real Brasileiro ===")
+    print("=== [3/5] Atualizando Guia de Programação (EPG) Real Brasileiro ===")
     subprocess.run([sys.executable, "-W", "error", str(BASE_DIR / "atualizar_epg_br.py")], check=True)
 
-    print("=== [4/4] Regerando Central CinePro TV (docs/index.html + docs/canais.json) ===")
+    print("=== [4/5] Gerando Agenda Automática de Esportes do Dia ===")
+    subprocess.run([sys.executable, "-W", "error", str(BASE_DIR / "gerar_agenda_esportes.py")], check=True)
+
+    print("=== [5/5] Regerando Central CinePro TV (docs/index.html + docs/canais.json) ===")
     subprocess.run([sys.executable, "-W", "error", str(BASE_DIR / "atualizar_central_pro.py")], check=True)
     print("Manutenção diária finalizada com sucesso!")
 
