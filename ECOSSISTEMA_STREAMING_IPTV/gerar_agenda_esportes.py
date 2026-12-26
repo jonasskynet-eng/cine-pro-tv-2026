@@ -1,7 +1,7 @@
 """
 Gerador automatico da Agenda Esportiva do Dia para o CinePro TV.
-Le o guia real brasileiro (docs/epg_br.json) sem chaves pagas e salva
-os eventos de futebol, lutas, esportes a motor e outros em docs/agenda_esportes.json.
+Filtra APENAS canais gratuitos presentes no catalogo publico do Cine TV Pro
+(exclui canais pagos como Premiere, SporTV, Combate, ESPN, Band Sports, UFC, etc.).
 """
 
 from __future__ import annotations
@@ -20,14 +20,50 @@ PADRAO_ESPORTE = re.compile(
     r"\b("
     r"futebol|brasileir[aã]o|libertadores|sul-americana|champions|premier|"
     r"copa do brasil|sele[cç][aã]o|jogo|partida|ao vivo.*esport|"
-    r"ufc|mma|boxe|luta|combate|fight|bellator|wwe|artes marciais|"
-    r"f[oó]rmula 1|f1|motogp|stock car|basquete|nba|v[oô]lei|t[eê]nis|"
-    r"sportv|espn|fox sports|tnt sports|band sports|premiere"
+    r"mma|boxe|luta|fight|bellator|wwe|artes marciais|"
+    r"f[oó]rmula 1|f1|motogp|stock car|basquete|nba|v[oô]lei|t[eê]nis"
     r")\b",
     re.IGNORECASE,
 )
 
+# Bloqueio explicito de canais pagos / PPV que NAO existem no catalogo gratuito
+BLOQUEIO_PAGOS = re.compile(
+    r"\b(premiere|sportv|sport tv|combate|espn|fox sports|band\s*sports|ufc|conmebol|hbo|max up|telecine|paramount|dazn|star\+)\b",
+    re.IGNORECASE,
+)
+
+# Mapa de canais gratuitos aceitos (nome parcial no EPG -> nome exibido + numero no catalogo quando conhecido)
+CANAIS_GRATUITOS = [
+    ("cazetv", "CazéTV (YouTube)", 213),
+    ("caze tv", "CazéTV (YouTube)", 213),
+    ("canal goat", "Canal GOAT (YouTube)", 212),
+    ("jovem pan esportes", "Jovem Pan Esportes (YouTube)", 214),
+    ("tnt sports", "TNT Sports Brasil (YouTube)", 215),
+    ("red bull", "Red Bull TV", 216),
+    ("fightbox", "FightBox (Lutas)", 239),
+    ("fite", "FITE 24/7 (Lutas)", 240),
+    ("tv brasil", "TV Brasil", 0),
+    ("tv cultura", "TV Cultura", 0),
+    ("cultura", "TV Cultura", 0),
+    ("sbt", "SBT", 0),
+    ("record", "Record", 0),
+    ("rede tv", "RedeTV!", 0),
+    ("redetv", "RedeTV!", 0),
+    ("tvt", "TVT", 0),
+    ("pluto", "Pluto TV", 0),
+]
+
 FUSO_BRT = datetime.timezone(datetime.timedelta(hours=-3))
+
+
+def mapear_canal_gratuito(canal_id: str):
+    cid = str(canal_id or "").lower().strip()
+    if BLOQUEIO_PAGOS.search(cid):
+        return None
+    for chave, nome, num in CANAIS_GRATUITOS:
+        if chave in cid:
+            return nome, num
+    return None
 
 
 def main() -> int:
@@ -47,6 +83,10 @@ def main() -> int:
     for canal_id, lista in canais.items():
         if not isinstance(lista, list):
             continue
+        mapeado = mapear_canal_gratuito(canal_id)
+        if not mapeado:
+            continue
+        nome_canal, num_cat = mapeado
         for item in lista:
             if not isinstance(item, list) or len(item) < 3:
                 continue
@@ -62,21 +102,21 @@ def main() -> int:
                 dt_fim = datetime.datetime.fromtimestamp(int(fim_ts), tz=FUSO_BRT)
             except Exception:
                 continue
-            eventos.append(
-                {
-                    "inicio_ts": int(ini_ts),
-                    "fim_ts": int(fim_ts),
-                    "hora_inicio": dt_ini.strftime("%H:%M"),
-                    "hora_fim": dt_fim.strftime("%H:%M"),
-                    "data": dt_ini.strftime("%d/%m/%Y"),
-                    "canal": str(canal_id),
-                    "titulo": titulo[:120],
-                    "resumo": desc.replace("\n", " ")[:160],
-                }
-            )
+            ev = {
+                "inicio_ts": int(ini_ts),
+                "fim_ts": int(fim_ts),
+                "hora_inicio": dt_ini.strftime("%H:%M"),
+                "hora_fim": dt_fim.strftime("%H:%M"),
+                "data": dt_ini.strftime("%d/%m/%Y"),
+                "canal": nome_canal,
+                "titulo": titulo[:120],
+                "resumo": desc.replace("\n", " ")[:160],
+            }
+            if num_cat:
+                ev["num_catalogo"] = num_cat
+            eventos.append(ev)
 
     eventos.sort(key=lambda e: (e["inicio_ts"], e["canal"]))
-    # Remover duplicatas exatas (mesmo canal + titulo + horario)
     unicos = []
     vistos = set()
     for ev in eventos:
@@ -88,11 +128,12 @@ def main() -> int:
 
     saida = {
         "atualizado_em": agora.strftime("%Y-%m-%dT%H:%M:%S-03:00"),
+        "filtro": "somente_canais_gratuitos_catalogo",
         "total": len(unicos),
-        "eventos": unicos[:80],
+        "eventos": unicos[:40],
     }
     SAIDA_PATH.write_text(json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[AGENDA] Gerado docs/agenda_esportes.json com {len(unicos)} eventos (exibindo {len(saida['eventos'])}).")
+    print(f"[AGENDA] Gerado docs/agenda_esportes.json com {len(unicos)} eventos gratuitos (exibindo {len(saida['eventos'])}).")
     return 0
 
 
