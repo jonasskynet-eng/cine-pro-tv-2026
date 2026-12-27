@@ -27,6 +27,15 @@
     "categoria": "⚽ Esportes & Ação"
   },
   {
+    "nome": "Angel TV Portuguese (720p)",
+    "url": "https://janya-digimix.akamaized.net/vglive-sk-382409/portuese/ngrp:angelportuguese_all/playlist.m3u8",
+    "logo": "https://i.imgur.com/qKLEGU7.png",
+    "grupo": "Religious",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "⛪ Religiosos"
+  },
+  {
     "nome": "Despertar TV (720p)",
     "url": "https://br.conectmy.com.br/DespertarTV/index.m3u8",
     "logo": "https://res.cloudinary.com/dpkehkbpv/image/upload/v1721839192/logo/mixtv/despertar_tv_ieb2l3.png",
@@ -702,15 +711,6 @@
     "categoria": "📰 Notícias"
   },
   {
-    "nome": "Canal Metropolitano de Noticias",
-    "url": "https://stmv5.samcast.com.br/claudio8701/claudio8701/playlist.m3u8",
-    "logo": "https://i.imgur.com/G0x4xqa.png",
-    "grupo": "News",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📰 Notícias"
-  },
-  {
     "nome": "Canal UOL (1080p)",
     "url": "https://video24.mais.uol.com.br/live/6146.m3u8",
     "logo": "https://conteudo.imguol.com.br/c/play/logo_canaluol_2024.svg",
@@ -823,6 +823,15 @@
     "url": "https://stmv5.samcast.com.br/portalondasdemarica/portalondasdemarica/playlist.m3u8",
     "logo": "",
     "grupo": "News",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📰 Notícias"
+  },
+  {
+    "nome": "TV Zoom (720p)",
+    "url": "https://cdn.jmvstream.com/w/LVW-9730/LVW9730_LmUwslM8jt/playlist.m3u8",
+    "logo": "https://i.imgur.com/jCGrjf5.png",
+    "grupo": "Entertainment;News",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
     "categoria": "📰 Notícias"
@@ -1014,15 +1023,6 @@
     "grupo": "General",
     "pais": "🇧🇷 Brasil",
     "cors_star": 0,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "Demais TV (720p)",
-    "url": "https://stmv1.samcast.com.br/demaistv6503/demaistv6503/playlist.m3u8",
-    "logo": "https://i.imgur.com/Md3xibE.png",
-    "grupo": "General",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
   },
   {
@@ -1676,6 +1676,15 @@
   {
     "nome": "TV Canal 72",
     "url": "https://stmv1.voxtvhd.com.br/canal72tv2/canal72tv2/playlist.m3u8",
+    "logo": "",
+    "grupo": "General",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
+    "nome": "TV Candidés",
+    "url": "https://cdn.live.br1.jmvstream.com/w/LVW-8067/ngrp:LVW8067_ZffQjxn7UC_all/playlist.m3u8",
     "logo": "",
     "grupo": "General",
     "pais": "🇧🇷 Brasil",
