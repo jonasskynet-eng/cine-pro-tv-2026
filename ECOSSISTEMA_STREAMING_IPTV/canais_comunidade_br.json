@@ -711,6 +711,15 @@
     "categoria": "📰 Notícias"
   },
   {
+    "nome": "Canal Metropolitano de Noticias",
+    "url": "https://stmv5.samcast.com.br/claudio8701/claudio8701/playlist.m3u8",
+    "logo": "https://i.imgur.com/G0x4xqa.png",
+    "grupo": "News",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📰 Notícias"
+  },
+  {
     "nome": "Canal UOL (1080p)",
     "url": "https://video24.mais.uol.com.br/live/6146.m3u8",
     "logo": "https://conteudo.imguol.com.br/c/play/logo_canaluol_2024.svg",
@@ -804,6 +813,15 @@
     "nome": "Times Brasil (720p)",
     "url": "https://ssai2-ads.api.leiniao.com/global-adinsertion-api/hls/live/v2/21fdb6dd7491406bba86497a24390a25/playlist.m3u8",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Times_Brasil_CNBC_logo_2025.svg/960px-Times_Brasil_CNBC_logo_2025.svg.png",
+    "grupo": "News",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📰 Notícias"
+  },
+  {
+    "nome": "TV ALMG | MG Brasil",
+    "url": "https://streaming.almg.gov.br/live/tvalmg.m3u8",
+    "logo": "",
     "grupo": "News",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
@@ -906,15 +924,6 @@
     "grupo": "Entertainment",
     "pais": "🇧🇷 Brasil",
     "cors_star": 0,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "Boas Novas (1080p)",
-    "url": "https://cdn.jmvstream.com/w/LVW-9375/LVW9375_6i0wPBCHYc/playlist.m3u8",
-    "logo": "https://i.imgur.com/ZqhizdP.png",
-    "grupo": "Undefined",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
   },
   {
@@ -1023,6 +1032,15 @@
     "grupo": "General",
     "pais": "🇧🇷 Brasil",
     "cors_star": 0,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
+    "nome": "Demais TV (720p)",
+    "url": "https://stmv1.samcast.com.br/demaistv6503/demaistv6503/playlist.m3u8",
+    "logo": "https://i.imgur.com/Md3xibE.png",
+    "grupo": "General",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
   },
   {
@@ -1647,6 +1665,15 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
+    "nome": "TV Arapuan (720p)",
+    "url": "https://5b7f3c45ab7c2.streamlock.net/arapuan/ngrp:arapuan_all/playlist.m3u8",
+    "logo": "https://i.imgur.com/3395A2h.png",
+    "grupo": "General",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
     "nome": "TV Brasil Oeste (720p)",
     "url": "https://5ad482a77183d.streamlock.net/operacaotbomt.com/operacaotbomt.com/playlist.m3u8",
     "logo": "https://i.imgur.com/noqGfuy.png",
@@ -2079,28 +2106,10 @@
     "categoria": "🧸 Infantil & Desenhos"
   },
   {
-    "nome": "Cartoon Network Latin America Brazil (720p)",
-    "url": "https://cdn-1.netplaygo.com.br/CARTOON_NETWORK/playlist.m3u8",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/960px-Cartoon_Network_2010_logo.svg.png",
-    "grupo": "Animation;Kids",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "🧸 Infantil & Desenhos"
-  },
-  {
     "nome": "Cartoonito Latin America Brazil (720p)",
     "url": "https://cdn-1.netplaygo.com.br/CARTOONITO/playlist.m3u8",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cartoonito_-_Logo_2021.svg/960px-Cartoonito_-_Logo_2021.svg.png",
     "grupo": "Animation;Kids",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "🧸 Infantil & Desenhos"
-  },
-  {
-    "nome": "Discovery Kids Latin America Brazil (720p)",
-    "url": "https://cdn-1.netplaygo.com.br/DISCOVERY_KIDS/playlist.m3u8",
-    "logo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Discovery_Kids_2021_2D_sin_wordmark.svg/960px-Discovery_Kids_2021_2D_sin_wordmark.svg.png",
-    "grupo": "Kids",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
     "categoria": "🧸 Infantil & Desenhos"
