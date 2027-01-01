@@ -216,24 +216,6 @@
     "categoria": "🍿 Séries & Maratona"
   },
   {
-    "nome": "CSI: Miami BR",
-    "url": "https://jmp2.uk/plu-63eb9c5351f5d000085e8d7e.m3u8",
-    "logo": "https://images.pluto.tv/channels/63eb9c5351f5d000085e8d7e/colorLogoPNG.png",
-    "grupo": "Series",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 0,
-    "categoria": "🍿 Séries & Maratona"
-  },
-  {
-    "nome": "Diff'rent Strokes Arnold",
-    "url": "https://jmp2.uk/plu-61f1d27a189ed10007b7393e.m3u8",
-    "logo": "https://i.imgur.com/jkmouY3.png",
-    "grupo": "Series",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 0,
-    "categoria": "🍿 Séries & Maratona"
-  },
-  {
     "nome": "TV Series (480p)",
     "url": "https://stmv1.srvif.com/tvserie/tvserie/playlist.m3u8",
     "logo": "https://i.imgur.com/Ff5mj0o.png",
@@ -450,15 +432,6 @@
     "categoria": "📰 Notícias"
   },
   {
-    "nome": "TV Brusque (720p)",
-    "url": "https://5ad482a77183d.streamlock.net/rodrigotvbrusque.com.br/5d880199c902eb4a1e8df00d/playlist.m3u8",
-    "logo": "https://i.imgur.com/J2EAZPS.png",
-    "grupo": "News",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📰 Notícias"
-  },
-  {
     "nome": "TV Ondas Play [Notícias]",
     "url": "https://stmv5.samcast.com.br/portalondasdemarica/portalondasdemarica/playlist.m3u8",
     "logo": "",
@@ -585,6 +558,15 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
+    "nome": "COM Brasil",
+    "url": "https://br5093.streamingdevideo.com.br/abc/abc/playlist.m3u8",
+    "logo": "https://i.imgur.com/c8ztQnF.png",
+    "grupo": "Brazil",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
     "nome": "COM Brasil (720p)",
     "url": "https://dfr80qz435crc.cloudfront.net/EFGH/Amagi/NewCo/New_Brasil_BR/New_Brasil.m3u8",
     "logo": "https://i.imgur.com/GrjGwKM.png",
@@ -600,24 +582,6 @@
     "grupo": "Comedy",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "Comedy Central Pluto TV BR",
-    "url": "https://jmp2.uk/plu-5f357e91b18f0b00073583d2.m3u8",
-    "logo": "https://images.pluto.tv/channels/5f357e91b18f0b00073583d2/colorLogoPNG.png",
-    "grupo": "Comedy",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 0,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "Comedy Central South Park",
-    "url": "https://jmp2.uk/plu-609ae66b359b270007869ff1.m3u8",
-    "logo": "https://images.pluto.tv/channels/609ae66b359b270007869ff1/colorLogoPNG_1733160636316.png",
-    "grupo": "Animation;Comedy",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 0,
     "categoria": "📺 TV Aberta Brasil"
   },
   {
@@ -992,7 +956,7 @@
   {
     "nome": "Trace Brazuca HD (1080p)",
     "url": "https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg01131-tracetv-tracebrazuca-samsungbr/playlist.m3u8",
-    "logo": "https://i.imgur.com/DFBocPu.png",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Trace_Brasil_logo.PNG",
     "grupo": "Music",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
@@ -1206,15 +1170,6 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
-    "nome": "TV Sao Raimundo (268p)",
-    "url": "https://stmv1.voxtvhd.com.br/9030/9030/playlist.m3u8",
-    "logo": "https://i.imgur.com/f34CQIG.png",
-    "grupo": "General",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
     "nome": "TV UFOP (1080p)",
     "url": "https://app.tvufop.com.br/hls/tvufop.m3u8",
     "logo": "https://raw.githubusercontent.com/daniloroxette/tvufop/refs/heads/main/images/tvufop_logo.png",
@@ -1332,15 +1287,6 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
-    "nome": "Detetives Medicos",
-    "url": "https://jmp2.uk/plu-638df93ae2f2a3000737c168.m3u8",
-    "logo": "https://images.pluto.tv/channels/638df93ae2f2a3000737c168/colorLogoPNG.png",
-    "grupo": "Documentary",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 0,
-    "categoria": "🔬 Discovery & Ciência"
-  },
-  {
     "nome": "Discovery Science Latin America Brazil (720p)",
     "url": "https://cdn-6.nxplay.com.br/DISCOVERY_SCIENCE/index.m3u8",
     "logo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Science_Channel_logo.svg/1920px-Science_Channel_logo.svg.png?utm_source=pt.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
@@ -1380,15 +1326,6 @@
     "nome": "Cartoon Network Latin America Brazil (720p)",
     "url": "https://cdn-1.netplaygo.com.br/CARTOON_NETWORK/playlist.m3u8",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/960px-Cartoon_Network_2010_logo.svg.png",
-    "grupo": "Animation;Kids",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "🧸 Infantil & Desenhos"
-  },
-  {
-    "nome": "Cartoonito Latin America Brazil (720p)",
-    "url": "https://cdn-1.netplaygo.com.br/CARTOONITO/playlist.m3u8",
-    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cartoonito_-_Logo_2021.svg/960px-Cartoonito_-_Logo_2021.svg.png",
     "grupo": "Animation;Kids",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
@@ -1443,15 +1380,6 @@
     "nome": "Tooncast Brasil",
     "url": "https://srv2.zcast.com.br/guilherme3439/guilherme3439/playlist.m3u8",
     "logo": "https://static.wikia.nocookie.net/bravopedia/images/c/c7/Tooncast_%28green%29.png/revision/latest?cb=20230520025058",
-    "grupo": "Kids",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "🧸 Infantil & Desenhos"
-  },
-  {
-    "nome": "Xtrema Cartoons",
-    "url": "https://stmv6.voxtvhd.com.br/xtremacartoons/xtremacartoons/playlist.m3u8",
-    "logo": "",
     "grupo": "Kids",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
