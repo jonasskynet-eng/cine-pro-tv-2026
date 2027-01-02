@@ -342,6 +342,15 @@
     "categoria": "📰 Notícias"
   },
   {
+    "nome": "CNN Brasil (720p)",
+    "url": "https://cdn-6.nxplay.com.br/CNN_BRASIL/index.m3u8",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/CNN_Brasil.svg/960px-CNN_Brasil.svg.png",
+    "grupo": "News",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📰 Notícias"
+  },
+  {
     "nome": "DW Brasil Notícias",
     "url": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8",
     "logo": "",
@@ -417,15 +426,6 @@
     "nome": "Times Brasil (720p)",
     "url": "https://ssai2-ads.api.leiniao.com/global-adinsertion-api/hls/live/v2/21fdb6dd7491406bba86497a24390a25/playlist.m3u8",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Times_Brasil_CNBC_logo_2025.svg/960px-Times_Brasil_CNBC_logo_2025.svg.png",
-    "grupo": "News",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📰 Notícias"
-  },
-  {
-    "nome": "TV ALMG | MG Brasil",
-    "url": "https://streaming.almg.gov.br/live/tvalmg.m3u8",
-    "logo": "",
     "grupo": "News",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
@@ -531,12 +531,30 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
+    "nome": "Canal Educacao (720p)",
+    "url": "https://canaleducacao-stream.ebc.com.br/index.m3u8",
+    "logo": "https://i.imgur.com/OOB7nrS.png",
+    "grupo": "Education",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
     "nome": "Canal FDR (1080p)",
     "url": "https://v-us-01.wisestream.io/memfs/e4ade538-7924-4359-81ef-b9d4dd229e91.m3u8",
     "logo": "https://i.imgur.com/7SE4CkE.png",
     "grupo": "Education;General",
     "pais": "🇧🇷 Brasil",
     "cors_star": 0,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
+    "nome": "Canal Gov (720p)",
+    "url": "https://canalgov-stream.ebc.com.br/index.m3u8",
+    "logo": "https://i.imgur.com/rHPY0Yv.png",
+    "grupo": "Legislative",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
   },
   {
@@ -564,15 +582,6 @@
     "grupo": "Brazil",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "COM Brasil (720p)",
-    "url": "https://dfr80qz435crc.cloudfront.net/EFGH/Amagi/NewCo/New_Brasil_BR/New_Brasil.m3u8",
-    "logo": "https://i.imgur.com/GrjGwKM.png",
-    "grupo": "General",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 0,
     "categoria": "📺 TV Aberta Brasil"
   },
   {
@@ -650,8 +659,8 @@
   {
     "nome": "Elemental Channel",
     "url": "https://stmv1.samcast.com.br/ricardo2194/ricardo2194/playlist.m3u8",
-    "logo": "",
-    "grupo": "General",
+    "logo": "https://i.imgur.com/8upyApg.png",
+    "grupo": "Entertainment",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
@@ -756,6 +765,15 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
+    "nome": "Play TV (Brazil) (720p)",
+    "url": "https://isaocorp.cloudecast.com/playtv/index.m3u8",
+    "logo": "https://i.imgur.com/Ikrj3lk.png",
+    "grupo": "Undefined",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
     "nome": "Porto Canal (720p)",
     "url": "https://pull-live-156-1.global.ssl.fastly.net/pc5865dc25400thmb-ea6bf03b14fa318f7133/smil:pc1-jhrgyuoqe5865db-68tkgb14fa318f7133f03.smil/playlist.m3u8",
     "logo": "",
@@ -768,6 +786,15 @@
     "nome": "RBATV (720p)",
     "url": "https://cdn.live.br1.jmvstream.com/w/LVW-15748/LVW15748_Yed7yzLuRC/playlist.m3u8",
     "logo": "https://i.imgur.com/ZWFxlU1.png",
+    "grupo": "General",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
+    "nome": "Record",
+    "url": "https://cdn.jmvstream.com/w/LVW-10842/LVW10842_513N26MDBL/chunklist.m3u8",
+    "logo": "https://i.imgur.com/sz9gTTr.png",
     "grupo": "General",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
@@ -900,15 +927,6 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
-    "nome": "Solive TV",
-    "url": "https://stmv6.voxtvhd.com.br/solivetv/solivetv/playlist.m3u8",
-    "logo": "",
-    "grupo": "General",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
     "nome": "SOU TV (720p)",
     "url": "https://video10.logicahost.com.br/soutv/soutv/playlist.m3u8",
     "logo": "https://i.ibb.co/8cKmCNm/ezgif-com-gif-maker.png",
@@ -1008,6 +1026,15 @@
     "categoria": "📺 TV Aberta Brasil"
   },
   {
+    "nome": "TV Brasil Oeste (720p)",
+    "url": "https://5ad482a77183d.streamlock.net/operacaotbomt.com/operacaotbomt.com/playlist.m3u8",
+    "logo": "https://i.imgur.com/noqGfuy.png",
+    "grupo": "General",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
     "nome": "TV BRICS Portuguese (1080p)",
     "url": "https://porbrics.mediacdn.ru/cdn/brics/portuguese/playlist.m3u8",
     "logo": "https://i.imgur.com/vLpm8tN.png",
@@ -1021,15 +1048,6 @@
     "url": "https://stream3.camara.gov.br/tv1/manifest.m3u8",
     "logo": "https://i.imgur.com/Sdou1Ab.png",
     "grupo": "Legislative",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "TV Canal 72",
-    "url": "https://stmv1.voxtvhd.com.br/canal72tv2/canal72tv2/playlist.m3u8",
-    "logo": "",
-    "grupo": "General",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
@@ -1093,6 +1111,15 @@
     "url": "https://tvdsoultv.acessaradios.com.br/tvdsoultv/tvdsoultv.stream/playlist.m3u8",
     "logo": "https://storage.googleapis.com/soultv-prod-media/media/brand/LOGO_TV_DIFUS%C3%83O_100x100px_doiivZN.png",
     "grupo": "General",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "📺 TV Aberta Brasil"
+  },
+  {
+    "nome": "TV Globo Sao Paulo (720p)",
+    "url": "https://cdn-6.nxplay.com.br/GLOBO_SP_TK/index.m3u8",
+    "logo": "https://i.imgur.com/OoSUg78.png",
+    "grupo": "Undefined",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
@@ -1165,15 +1192,6 @@
     "url": "https://video02.logicahost.com.br/tvpetropolis/tvpetropolis/playlist.m3u8",
     "logo": "https://web2.petropolis.rj.gov.br/imc/film-commission/uploads/profissional/perfil/785b645d9c574b4d88504a85dbd6ef37.png",
     "grupo": "General",
-    "pais": "🇧🇷 Brasil",
-    "cors_star": 1,
-    "categoria": "📺 TV Aberta Brasil"
-  },
-  {
-    "nome": "TV UFOP (1080p)",
-    "url": "https://app.tvufop.com.br/hls/tvufop.m3u8",
-    "logo": "https://raw.githubusercontent.com/daniloroxette/tvufop/refs/heads/main/images/tvufop_logo.png",
-    "grupo": "Culture;Education;Public",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
     "categoria": "📺 TV Aberta Brasil"
@@ -1326,6 +1344,15 @@
     "nome": "Cartoon Network Latin America Brazil (720p)",
     "url": "https://cdn-1.netplaygo.com.br/CARTOON_NETWORK/playlist.m3u8",
     "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/960px-Cartoon_Network_2010_logo.svg.png",
+    "grupo": "Animation;Kids",
+    "pais": "🇧🇷 Brasil",
+    "cors_star": 1,
+    "categoria": "🧸 Infantil & Desenhos"
+  },
+  {
+    "nome": "Cartoonito Latin America Brazil (720p)",
+    "url": "https://cdn-1.netplaygo.com.br/CARTOONITO/playlist.m3u8",
+    "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cartoonito_-_Logo_2021.svg/960px-Cartoonito_-_Logo_2021.svg.png",
     "grupo": "Animation;Kids",
     "pais": "🇧🇷 Brasil",
     "cors_star": 1,
